@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Review Sentiment Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            background-image: url("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSyIVep1UhYs8lSY_xoKsggqnjxCBp5cPTxqA&s");
+            
+            
+        }
+        .container {
+            background: #34495e;
+            padding: 30px;
+            border-radius: 15px;
+        }
+        h1 {
+            color: #3498db;
+            text-align: center;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 2px solid #bdc3c7;
+            border-radius: 5px;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+        }
+        #testBtn {
+            background: #e74c3c;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        .positive {
+            background: #27ae60;
+        }
+        .negative {
+            background: #e74c3c;
+        }
+        #debug {
+            background: #f39c12;
+            color: #2c3e50;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    
+
+    <div class="container">
+        <h1>🎬 Movie Review Sentiment Analyzer</h1>
+        
+        <p>Enter a movie review:</p>
+        <textarea id="reviewText" placeholder="Type a movie review here..."></textarea>
+        
+        <div>
+            <button onclick="analyzeSentiment()" id="analyzeBtn">Analyze Sentiment</button>
+            <button onclick="testConnection()" id="testBtn">Test Connection</button>
+            <button onclick="testPost()">Test POST</button>
+        </div>
+        
+        <div id="loading" style="display: none; color: #f39c12;">
+            <p>Loading...</p>
+        </div>
+        
+        <div id="result" class="result">
+            <h3>Result: <span id="sentiment"></span></h3>
+            <p>Confidence: <span id="confidence"></span></p>
+        </div>
+        
+        <div id="debug"></div>
+    </div>
+
+    <script>
+        function debug(message) {
+            const debugDiv = document.getElementById('debug');
+            debugDiv.innerHTML += '<p>' + message + '</p>';
+            debugDiv.style.display = 'block';
+            console.log(message);
+        }
+
+        async function testConnection() {
+            debug('Testing connection to Flask...');
+            try {
+                const response = await fetch('/test');
+                const data = await response.json();
+                debug('✓ Connection successful: ' + data.message);
+            } catch (error) {
+                debug('✗ Connection failed: ' + error.message);
+            }
+        }
+
+        async function testPost() {
+            debug('Testing POST request...');
+            try {
+                const response = await fetch('/test_post', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ test: 'data' })
+                });
+                const data = await response.json();
+                debug('✓ POST successful: ' + JSON.stringify(data));
+            } catch (error) {
+                debug('✗ POST failed: ' + error.message);
+            }
+        }
+
+        async function analyzeSentiment() {
+            const text = document.getElementById('reviewText').value.trim();
+            if (!text) {
+                alert('Please enter some text');
+                return;
+            }
+
+            debug('Sending request: ' + text.substring(0, 50) + '...');
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('analyzeBtn').disabled = true;
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+
+                debug('Response status: ' + response.status);
+                const result = await response.json();
+                debug('Response data: ' + JSON.stringify(result));
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('analyzeBtn').disabled = false;
+
+                if (result.error) {
+                    debug('Error: ' + result.error);
+                    alert('Error: ' + result.error);
+                    return;
+                }
+
+                // Display result
+                document.getElementById('sentiment').textContent = result.sentiment;
+                document.getElementById('confidence').textContent = (result.confidence * 100).toFixed(1) + '%';
+                
+                const resultDiv = document.getElementById('result');
+                resultDiv.className = 'result ' + (result.sentiment === 'POSITIVE' ? 'positive' : 'negative');
+                resultDiv.style.display = 'block';
+
+                debug('✓ Analysis complete: ' + result.sentiment);
+
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('analyzeBtn').disabled = false;
+                debug('✗ Request failed: ' + error.message);
+                alert('Request failed: ' + error.message);
+            }
+        }
+
+        // Test connection on page load
+        window.addEventListener('load', function() {
+            debug('Page loaded. Click "Test Connection" first.');
+        });
+    </script>
+</body>
+</html>
